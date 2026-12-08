@@ -8,6 +8,7 @@ coverage.out
 .DS_Store
 backups/
 deploy/compose/api.env
+deploy/compose/caddy/sites/
 deploy/terraform/**/.terraform/
 deploy/terraform/**/*.tfstate*
 deploy/terraform/**/*.tfvars

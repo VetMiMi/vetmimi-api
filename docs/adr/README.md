@@ -40,3 +40,4 @@ What becomes easier, what becomes harder, what we must now watch.
 | [010](010-live-host-on-ec2-with-the-website.md) | The live host is an EC2 instance in Sydney, and it serves the website too |
 | [011](011-gin-with-handwritten-structs.md) | Gin with handwritten structs, routes listed per feature |
 | [012](012-one-writer-publishes-directly.md) | One writer publishes directly, without a review step |
+| [013](013-share-the-host-with-another-site.md) | Share the live host with another site |
