@@ -27,3 +27,7 @@
 		stream_close_delay 5m
 	}
 }
+
+# Other sites on this host, one server-only file each (deploy/README.md,
+# "Other sites on this host"). No file matches on a host without them.
+import sites/*.caddy

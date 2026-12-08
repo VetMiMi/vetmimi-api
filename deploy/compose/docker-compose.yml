@@ -132,6 +132,11 @@ services:
       - ./caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
+    # shared-edge reaches other sites' proxies on this host (caddy/sites/);
+    # only Caddy joins it, so their service names never shadow web or api.
+    networks:
+      - default
+      - shared-edge
     depends_on:
       api:
         condition: service_healthy
@@ -160,3 +165,7 @@ volumes:
   redis:
   caddy_data:
   caddy_config:
+
+networks:
+  shared-edge:
+    name: shared-edge

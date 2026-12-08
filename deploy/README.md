@@ -335,6 +335,27 @@ in `.env`, and run `docker compose --env-file .env --env-file .env.tags up -d
 the `SITE_URL` variable in vetmimi-next and release `web` again, since its
 pages are prerendered with the address. `DEPLOY_HOST` and its pin name the IP, so they do not change.
 
+## Other sites on this host
+
+Caddy also serves any site defined in `deploy/compose/caddy/sites/*.caddy` on
+the server. Those files are gitignored, so a release never touches them. Since
+2026-12-09 the owner's AU-Van demo runs on this host
+([au-van-platform, "Sharing a host"](https://github.com/NoelPOS/au-van-platform/blob/main/docs/deployment.md#sharing-a-host)),
+and `sites/auvan.caddy` sends `auvan.duckdns.org` to its proxy:
+
+```text
+auvan.duckdns.org {
+	reverse_proxy auvan-proxy:80
+}
+```
+
+The other site's proxy joins the `shared-edge` network, which this compose
+project creates; only Caddy is on it here, so nothing there can shadow `web`
+or `api`. After changing a file in `sites/`, reload Caddy from
+`deploy/compose` with `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+A file that fails to parse stops the next reload, and every release reloads
+Caddy, so validate first with `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile`.
+
 ## Teardown
 
 Only when the practice leaves this host. Take a final backup and copy it off
