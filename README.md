@@ -56,7 +56,8 @@ It is designed for its real scale: one practitioner, tens of appointments a mont
 | `internal/signin/` | The sign-in routes: sign in, sign out, the current user |
 | `internal/health/` | `/healthz` and `/readyz` |
 | `internal/meta/`, `internal/linkedin/` | Connecting and posting to Facebook and Instagram, and to LinkedIn |
-| `internal/assistant/` | AI suggestions for posts through the Gemini API |
+| `internal/assistant/` | The Gemini client, and AI suggestions for posts |
+| `internal/chat/` | The website chatbot: one Gemini call a turn, cards filled from real services, times and articles |
 | `internal/db/` | sqlc output (generated); `queries/` holds the SQL you edit |
 | `internal/config/` | Environment variables, read and checked once at start-up |
 | `internal/postgres/` | The pgx pool and the migrations |
@@ -117,7 +118,7 @@ import each other, and working around that needs interfaces nobody else uses.
 1. **Query.** Add the SQL to `internal/db/queries/<table>.sql` and run `make generate`. A schema change is a new migration (`make migrate-new NAME=...`).
 2. **Domain.** Write the function in its `internal/<feature>`. It takes `context.Context` and a pool or `db.Querier`, and returns `apperr` errors.
 3. **Handler.** Write it in the feature's `http_*.go`, with its request and response structs beside it: bind, call the domain function, write JSON.
-4. **Route.** Add one line to `Routes` in the feature's `handler.go`, on the right group (`Public`, `Admin` or `Slow`), under its roles (`r.Admin(auth.BookingAdmin)`) and, if it needs its own, a rate limit (`r.Limit`).
+4. **Route.** Add one line to `Routes` in the feature's `handler.go`, on the right group (`Public`, `PublicLarge`, `Admin` or `Slow`), under its roles (`r.Admin(auth.BookingAdmin)`) and, if it needs its own, a rate limit (`r.Limit`).
 5. **Tests.** A success and a failure test for the domain function against real PostgreSQL, and a handler test through `internal/webtest`. If the JSON changed, update the site's types in `vetmimi-next` in the same change set.
 
 ## Features
@@ -140,6 +141,10 @@ import each other, and working around that needs interfaces nobody else uses.
 - **Approval checks each platform's rules.** For example, Instagram needs an image and allows at most 2,200 characters and 30 hashtags, and a True Story needs the client's consent.
 - **Publishing** to a Facebook Page, its Instagram account and LinkedIn through OAuth connections. The website version becomes a public article and the site refreshes it. If a channel isn't connected, Daw Mi gets the text to post herself.
 - **AI suggestions** draft each channel's version and translations through the Gemini API. This is optional and turns off cleanly without a key.
+
+**Website chat**
+- **A chatbot for visitors** (`POST /public/chat`) answers from the site's own text through the Gemini API. The model writes a short reply and picks what to show; the API fills each pick with real services, free times, articles and page links, and drops what matches nothing.
+- **Guardrails are part of it:** it is not a therapist, gives no clinical advice, flags a crisis so the site shows the emergency contacts, and never asks for health details. Nothing is stored. It is limited per visitor and per day, and off without a key.
 
 **Media and email**
 - **Image uploads** up to 20 MiB. EXIF data is stripped and the image is rotated upright, then resized to 1600, 800 and 400 px JPEGs in an S3-compatible bucket.

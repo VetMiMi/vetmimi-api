@@ -98,7 +98,12 @@ func (client *Client) Suggest(ctx context.Context, post content.Post, request Re
 	if err != nil {
 		return Suggestions{}, err
 	}
-	reply, err := client.ask(ctx, system, prompt(source, request), maxTokens)
+	question := Question{
+		System:    system,
+		Turns:     []Turn{{Role: "user", Text: prompt(source, request)}},
+		MaxTokens: maxTokens,
+	}
+	reply, err := client.Ask(ctx, question)
 	if err != nil {
 		return Suggestions{}, err
 	}
