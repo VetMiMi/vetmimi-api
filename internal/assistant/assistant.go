@@ -1,6 +1,6 @@
-// Package assistant is the publishing portal's AI helper. Suggest drafts a
-// post's social versions, or translates its website version, through the
-// Gemini API. Nothing is saved; the editor accepts it in the portal.
+// Package assistant is the Gemini client and the publishing portal's AI
+// helper: Suggest drafts a post's social versions, or translates its website
+// version. Nothing is saved; the editor accepts it in the portal.
 package assistant
 
 import (
@@ -25,6 +25,20 @@ type Client struct {
 	URL    string
 	HTTP   *http.Client // nil: a client with a 90-second timeout
 	Log    *slog.Logger
+}
+
+// Turn is one message of a conversation; Role is user or model.
+type Turn struct {
+	Role string
+	Text string
+}
+
+// Question is one generateContent request. A nil Schema accepts any JSON.
+type Question struct {
+	System    string
+	Turns     []Turn
+	Schema    map[string]any
+	MaxTokens int
 }
 
 type part struct {
@@ -71,10 +85,10 @@ func (client *Client) Enabled() bool {
 	return client != nil && client.APIKey != ""
 }
 
-// ask sends one generateContent request and returns the answer's text. The
-// log never holds the prompt or the answer.
-func (client *Client) ask(ctx context.Context, system, prompt string, maxTokens int) (string, error) {
-	req, err := client.request(ctx, system, prompt, maxTokens)
+// Ask sends one generateContent request and returns the answer's text. The
+// log never holds the question or the answer.
+func (client *Client) Ask(ctx context.Context, question Question) (string, error) {
+	req, err := client.request(ctx, question)
 	if err != nil {
 		return "", err
 	}
@@ -123,11 +137,22 @@ func (client *Client) ask(ctx context.Context, system, prompt string, maxTokens 
 	return text.String(), nil
 }
 
-func (client *Client) request(ctx context.Context, system, prompt string, maxTokens int) (*http.Request, error) {
+func (client *Client) request(ctx context.Context, question Question) (*http.Request, error) {
+	contents := make([]contentParts, len(question.Turns))
+	for i, turn := range question.Turns {
+		contents[i] = contentParts{Role: turn.Role, Parts: []part{{Text: turn.Text}}}
+	}
+	generation := map[string]any{
+		"maxOutputTokens":  question.MaxTokens,
+		"responseMimeType": "application/json",
+	}
+	if question.Schema != nil {
+		generation["responseSchema"] = question.Schema
+	}
 	body, err := json.Marshal(map[string]any{
-		"systemInstruction": contentParts{Parts: []part{{Text: system}}},
-		"contents":          []contentParts{{Role: "user", Parts: []part{{Text: prompt}}}},
-		"generationConfig":  map[string]any{"maxOutputTokens": maxTokens, "responseMimeType": "application/json"},
+		"systemInstruction": contentParts{Parts: []part{{Text: question.System}}},
+		"contents":          contents,
+		"generationConfig":  generation,
 	})
 	if err != nil {
 		return nil, err
