@@ -1,7 +1,7 @@
 variable "aws_region" {
-  description = "Region of the live host. Sydney, beside Daw Mi's clients."
+  description = "Region of the live host. Mumbai: the only region the account's Free plan project allows."
   type        = string
-  default     = "ap-southeast-2"
+  default     = "ap-south-1"
 }
 
 variable "project_name" {

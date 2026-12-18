@@ -64,7 +64,7 @@ main() {
     echo "deploy: set ECR_REGISTRY in deploy/compose/.env (deploy/README.md)" >&2
     exit 1
   fi
-  if ! aws ecr get-login-password --region ap-southeast-2 |
+  if ! aws ecr get-login-password --region ap-south-1 |
     docker login --username AWS --password-stdin "$registry" > /dev/null; then
     echo "deploy: could not log in to $registry" >&2
     exit 1

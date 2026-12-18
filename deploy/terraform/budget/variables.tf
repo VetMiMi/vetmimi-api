@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "Region the provider is configured for. Budgets are a global service, so this only decides which endpoint is called."
   type        = string
-  default     = "ap-southeast-2"
+  default     = "ap-south-1"
 }
 
 variable "budget_name" {
