@@ -76,7 +76,7 @@ SSH_ORIGINAL_COMMAND="api $second" "$deploy" > /dev/null || fail "a release heal
 head_is "$second" || fail "did not check out the api sha"
 [[ $(head -n 1 "$work/docker.log") == "login --username AWS --password-stdin registry.test []" ]] ||
   fail "did not log in to the registry before anything else"
-grep -qxF "ecr get-login-password --region ap-southeast-2" "$work/aws.log" || fail "did not ask aws for the registry password"
+grep -qxF "ecr get-login-password --region ap-south-1" "$work/aws.log" || fail "did not ask aws for the registry password"
 [[ $(cat "$work/password") == ecr-token ]] || fail "did not pass the registry password on stdin"
 tags_are "API_TAG=$second" || fail "did not record the released api tag"
 logged "$compose pull --quiet api worker [API_TAG=$second ]" || fail "did not pull api and worker"

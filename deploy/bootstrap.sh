@@ -38,7 +38,7 @@ fi
 # dimensions must match them; the instance role allows only this namespace.
 if ! dpkg -s amazon-cloudwatch-agent > /dev/null 2>&1; then
   work=$(mktemp -d)
-  curl -fsSL "https://amazoncloudwatch-agent-ap-southeast-2.s3.ap-southeast-2.amazonaws.com/ubuntu/$(dpkg --print-architecture)/latest/amazon-cloudwatch-agent.deb" \
+  curl -fsSL "https://amazoncloudwatch-agent-ap-south-1.s3.ap-south-1.amazonaws.com/ubuntu/$(dpkg --print-architecture)/latest/amazon-cloudwatch-agent.deb" \
     -o "$work/amazon-cloudwatch-agent.deb"
   dpkg -i -E "$work/amazon-cloudwatch-agent.deb"
   rm -rf "$work"

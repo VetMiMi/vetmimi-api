@@ -270,7 +270,7 @@ What the tests promise:
 
 The runbook is [`deploy/README.md`](deploy/README.md); the decisions are [ADR-010](docs/adr/010-live-host-on-ec2-with-the-website.md) and [ADR-005](docs/adr/005-cheap-live-host-and-fargate-target.md).
 
-- **Live host:** one AWS EC2 `t4g.small` in Sydney (`deploy/terraform/live`), running Docker Compose with the API and worker (one image), the website, PostgreSQL 17, Redis 7, Caddy and coturn.
+- **Live host:** one AWS EC2 `t4g.small` in Mumbai (`deploy/terraform/live`), running Docker Compose with the API and worker (one image), the website, PostgreSQL 17, Redis 7, Caddy and coturn.
 - **Releases:** after CI passes on `main`, `release.yml` builds an arm64 image, pushes it to ECR through GitHub's OIDC role and deploys over SSH. A release that fails its health check within a minute is rolled back.
 - **Backups and alarms:** a nightly `pg_dump` to a private S3 bucket, kept 30 days; CloudWatch emails the owner on failed status checks, high CPU, memory or disk.
 - **Fargate target:** the same images on ECS Fargate across two Availability Zones, behind CloudFront and an Application Load Balancer, with RDS PostgreSQL Multi-AZ and ElastiCache Redis (`deploy/terraform/demo`). It is applied for one evidence session and destroyed the same day, because it costs about US$5 a day against the live host's few dollars a month.
