@@ -57,7 +57,6 @@ var pages = []sitePage{
 	{"services", "every service and what it involves"},
 	{"contact", "contact details and the enquiry form"},
 	{"about", "about Daw Mi"},
-	{"mission", "the practice's mission"},
 	{"art-of-wellness", "The Art of Wellness"},
 	{"portfolio", "Daw Mi's artwork"},
 	{"stories", "articles and stories"},
