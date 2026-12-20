@@ -23,11 +23,12 @@ import (
 
 // Routes are the groups each feature registers its routes on.
 type Routes struct {
-	Public  *gin.RouterGroup // called by the website's server with the service key
-	Root    *gin.Engine      // no deadline, body cap or sign-in: the video WebSocket checks its own
-	admin   *gin.RouterGroup
-	slow    *gin.RouterGroup
-	limiter *Limiter
+	Public      *gin.RouterGroup // called by the website's server with the service key
+	PublicLarge *gin.RouterGroup // Public with a larger body: the chat sends the site's own text
+	Root        *gin.Engine      // no deadline, body cap or sign-in: the video WebSocket checks its own
+	admin       *gin.RouterGroup
+	slow        *gin.RouterGroup
+	limiter     *Limiter
 }
 
 type contextKey int
@@ -55,14 +56,16 @@ func NewRouter() *gin.Engine {
 func NewRoutes(r *gin.Engine, serviceKey string, sessions *auth.Sessions, limiter *Limiter) Routes {
 	signedIn := SignedIn(sessions)
 	public := r.Group("", Timeout(30*time.Second), MaxBody(64<<10), ServiceKey(serviceKey), limiter.Limit(perServiceKey))
+	publicLarge := r.Group("", Timeout(30*time.Second), MaxBody(256<<10), ServiceKey(serviceKey), limiter.Limit(perServiceKey))
 	admin := r.Group("", Timeout(30*time.Second), MaxBody(512<<10), signedIn, limiter.Limit(perSession))
 	slow := r.Group("", Timeout(2*time.Minute), MaxBody(21<<20), signedIn, limiter.Limit(perSession))
 	return Routes{
-		Public:  public,
-		Root:    r,
-		admin:   admin,
-		slow:    slow,
-		limiter: limiter,
+		Public:      public,
+		PublicLarge: publicLarge,
+		Root:        r,
+		admin:       admin,
+		slow:        slow,
+		limiter:     limiter,
 	}
 }
 

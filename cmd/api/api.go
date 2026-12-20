@@ -14,6 +14,7 @@ import (
 	"github.com/VetMiMi/vetmimi-api/internal/assistant"
 	"github.com/VetMiMi/vetmimi-api/internal/auth"
 	"github.com/VetMiMi/vetmimi-api/internal/booking"
+	"github.com/VetMiMi/vetmimi-api/internal/chat"
 	"github.com/VetMiMi/vetmimi-api/internal/comms"
 	"github.com/VetMiMi/vetmimi-api/internal/config"
 	"github.com/VetMiMi/vetmimi-api/internal/content"
@@ -111,11 +112,19 @@ func runAPI(ctx context.Context, log *slog.Logger, cfg config.Config, pool *pgxp
 	}
 	contentHandler.Routes(routes)
 
+	gemini := assistant.New(cfg, log)
 	assistantHandler := &assistant.Handler{
 		Pool:   pool,
-		Client: assistant.New(cfg, log),
+		Client: gemini,
 	}
 	assistantHandler.Routes(routes)
+
+	chatHandler := &chat.Handler{
+		Pool:   pool,
+		Client: gemini,
+		Now:    time.Now,
+	}
+	chatHandler.Routes(routes)
 
 	metaHandler := &meta.Handler{
 		Connector: meta.New(cfg, pool, codes.Box, log),

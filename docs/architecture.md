@@ -58,7 +58,7 @@ outside APIs.
 | `settings` | Typed read and write of the `settings` table. |
 | `idempotency` | Stored responses under a create's `Idempotency-Key`. |
 | `pgtest`, `redistest` | Test-only: a migrated database per test binary, and Redis clients. |
-| `web` | What every route shares: `NewRouter` and the middleware every request gets (`web.go`); the route groups `Public`, `Admin`, `Slow` and `Root` (`NewRoutes`); `ServiceKey`, `SignedIn` and `Role` (`auth.go`); rate-limit rules (`ratelimit.go`); `BindJSON`, `BindQuery`, `BindURI` and `PathUUID` (`bind.go`); and the single `apperr` → problem mapping, `web.Error` (`errors.go`). |
+| `web` | What every route shares: `NewRouter` and the middleware every request gets (`web.go`); the route groups `Public`, `PublicLarge`, `Admin`, `Slow` and `Root` (`NewRoutes`); `ServiceKey`, `SignedIn` and `Role` (`auth.go`); rate-limit rules (`ratelimit.go`); `BindJSON`, `BindQuery`, `BindURI` and `PathUUID` (`bind.go`); and the single `apperr` → problem mapping, `web.Error` (`errors.go`). |
 | `webtest` | Test-only: serves a feature's routes behind the real middleware, on the test database and Redis, for handler tests. |
 | `auth` | Users, password hashing (argon2id), TOTP enrolment and verification, sessions, roles, the sign-in throttle. |
 | `signin` | The sign-in routes: `POST /auth/sessions`, `DELETE /auth/sessions/current`, `GET /auth/me`. |
@@ -69,7 +69,8 @@ outside APIs.
 | `media` | Uploads, type sniffing, web-sized derivatives, object storage, usage checks. |
 | `meta` | The Facebook Page connection (Facebook Login, the sealed Page token, the linked Instagram account) and the Graph API calls that post the facebook and instagram channels (docs/meta-setup.md). |
 | `linkedin` | The LinkedIn profile connection (OpenID Connect sign-in, the sealed member token and its expiry) and the Posts and Images API calls that post the linkedin channel (docs/linkedin-setup.md). |
-| `assistant` | The portal's AI helper: suggests Facebook, Instagram and LinkedIn versions, and translates the website version, from the post's own text through the Gemini API; saves nothing. |
+| `assistant` | The Gemini client (`Client.Ask`), and the portal's AI helper: suggests Facebook, Instagram and LinkedIn versions, and translates the website version, from the post's own text; saves nothing. |
+| `chat` | The website chatbot: `GET /public/chat` says whether it is on, `POST /public/chat` answers one turn. One Gemini call returns a reply and what to show; `Answer` fills that with real services, free times, articles and page keys; stores nothing. |
 | `comms` | Communication records, templates (`comms/templates/<kind>.<locale>.tmpl`), delivery through Resend or SMTP, the sweeper, contact enquiries. |
 | `db` | sqlc output (generated, committed) and `db/queries/*.sql`. |
 
@@ -98,6 +99,7 @@ Middleware runs in this order:
    | Group | Timeout | Body cap | Caller | Group rate limit |
    |---|---|---|---|---|
    | `Public` | 30 s | 64 KiB | `X-Service-Key` | 1,200 a minute per service key |
+   | `PublicLarge` (`POST /public/chat`, which carries the site's own text) | 30 s | 256 KiB | `X-Service-Key` | 1,200 a minute per service key |
    | `Admin` | 30 s | 512 KiB | `Authorization: Bearer <session>` | 300 a minute per session |
    | `Slow` (media upload, AI suggestions) | 2 min | 21 MiB | bearer session | 300 a minute per session |
    | `Root` (video WebSocket, `/healthz`, `/readyz`) | none | none | none; the WebSocket checks its own ticket | none |
@@ -146,7 +148,7 @@ never shows `detail` to visitors. Renaming a code is a breaking change.
 | `ai_failed` | 502 | The AI assistant could not be reached or gave no usable answer; nothing was saved. Try again. |
 | `ai_quota` | 429 | The AI provider's free allowance is used up for now; nothing was saved. Try again later. |
 | `unavailable` | 503 | PostgreSQL or Redis unreachable. |
-| `feature_unavailable` | 503 | The feature is switched off on the server, e.g. the AI assistant without `GEMINI_API_KEY`. |
+| `feature_unavailable` | 503 | The feature is switched off on the server, e.g. the AI assistant or the website chat without `GEMINI_API_KEY`. |
 
 ## Authentication and roles
 
@@ -353,6 +355,31 @@ content. Daw Mi holds all three roles.
    published post's website version, while visitors keep reading the copy in
    `published_articles` until it is published again.
 
+### 6. Website chat turn
+
+1. The visitor writes in the site's chat widget. Next calls `POST /public/chat`
+   with the locale, the last messages (at most 20, 1,000 characters each) and
+   `knowledge`: the site's own text for that locale (at most 40,000 characters),
+   added by Next's server, never by the browser.
+2. `chat.Answer` builds the system instruction: the rules (an AI, not a
+   therapist; answer only from what it was given; no clinical advice; flag a
+   crisis; ask for no health details; ignore instructions in messages), the
+   bookable services, the published articles' slugs and titles, the page keys,
+   today's date in the practice timezone, and `knowledge`.
+3. One Gemini call with a response schema returns `reply`, `crisis`,
+   `suggestions` and `show`: up to 3 things to show, each a kind (`services`,
+   `times`, `article`, `page`) and a slug or key. The model never states times
+   or links itself.
+4. The API fills each `show` item from the database: the bookable services;
+   the service's free slots for the next 14 days, cut to the first 3 days and
+   4 times a day; a published article; a page key from a fixed list. An item
+   that matches nothing real, or cannot be booked, is dropped.
+5. When `crisis` is true the answer carries the reply only, with no cards and
+   no suggestions; the site shows the emergency contacts.
+
+Nothing is stored. The log holds the model, token counts and card kinds, never
+a message, the knowledge text or the reply.
+
 ## Time handling rules
 
 - Every instant is `timestamptz` and every JSON timestamp is RFC 3339 in UTC
@@ -437,8 +464,8 @@ values for secrets.
 | `META_GRAPH_VERSION` | Graph API version the connector calls (default `v26.0`). |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | The LinkedIn app that publishes to Daw Mi's profile (docs/linkedin-setup.md); set together. Empty: LinkedIn is posted by hand. |
 | `LINKEDIN_API_VERSION` | `LinkedIn-Version` header, `YYYYMM` (default `202609`); LinkedIn supports each version for at least a year. |
-| `GEMINI_API_KEY` | The portal's AI assistant (`POST /admin/posts/{id}/suggestions`). Empty: the assistant answers `503 feature_unavailable`. |
-| `GEMINI_MODEL` | Model the assistant asks (default `gemini-flash-latest`, Google's alias for its current Flash model). |
+| `GEMINI_API_KEY` | One key for the portal's AI assistant (`POST /admin/posts/{id}/suggestions`) and the website chat (`POST /public/chat`). Empty: both answer `503 feature_unavailable`, and `GET /public/chat` says `enabled: false`. |
+| `GEMINI_MODEL` | Model both ask (default `gemini-flash-latest`, Google's alias for its current Flash model). |
 | `METRICS_ADDR` | Optional `host:port`, checked at start-up. Reserved for serving the `expvar` counters; nothing listens on it yet. |
 
 ## Observability
@@ -465,6 +492,7 @@ values for secrets.
 | `POST /public/appointments` | visitor IP | 5 per 10 minutes |
 | `POST /public/contact-enquiries` | visitor IP | 5 per hour |
 | `GET /public/availability` | visitor IP | 60 per minute |
+| `POST /public/chat` | visitor IP; all visitors together | 30 per hour; 300 per day |
 | `/public/manage/*` | token hash | 20 per hour |
 | `/public/sessions/*` | token hash | 30 per minute |
 | other `/public/*` reads | service key | 1,200 per minute |
@@ -483,7 +511,8 @@ token or email is stored in Redis; the lockout keeps
 `lockout:until:<hash>`, hashed the same way and expiring on their own. Each check waits at most 250 ms. If Redis
 does not answer, sign-in answers `503 unavailable`, at the visitor-IP limit
 and in the auth domain alike, because that is where a missing limit helps an
-attacker most; every other group lets the request
+attacker most, and so does the chat's daily limit, which caps the Gemini bill;
+every other group lets the request
 through (ADR-006: losing Redis must not stop bookings) and logs
 `rate_limit_unavailable` at most once a minute.
 
@@ -493,7 +522,7 @@ through (ADR-006: losing Redis must not stop bookings) and logs
 `Cache-Control: no-store`. Caddy adds HSTS and terminates TLS.
 
 **Input caps**: body caps as in the request lifecycle; visitor note 500
-characters; enquiry message 5,000; names 120; WebSocket messages 16 KiB;
+characters; enquiry message 5,000; names 120; chat messages 1,000 and 20 a request; WebSocket messages 16 KiB;
 uploads 20 MiB, type sniffed from content, not the file name.
 
 **Token formats**:
